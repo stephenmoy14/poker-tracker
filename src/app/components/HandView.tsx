@@ -4,6 +4,7 @@ import { legalActions, nextPotIndex, potLabel } from "../../engine/hand";
 import type { Game } from "../game";
 import { clampToUnit } from "../money";
 import { ErrorText, MoneyInput, nameOf, useAmounts } from "../ui";
+import { PlayerAvatar, PlayerTag } from "./Avatar";
 
 /** Parent re-mounts this after every event (key), so local input state resets. */
 export function HandView({ game, state }: { game: Game; state: GameState }) {
@@ -18,7 +19,7 @@ export function HandView({ game, state }: { game: Game; state: GameState }) {
       {hand.phase === "betting" && !quick && myTurn && <ActionPanel game={game} state={state} potTotal={potTotal} />}
       {hand.phase === "betting" && !quick && !myTurn && hand.toAct && (
         <section className="card waiting" aria-live="polite">
-          <h2>Waiting for {nameOf(state, hand.toAct)}…</h2>
+          <h2 className="with-avatar"><PlayerAvatar state={state} id={hand.toAct} size={30} />Waiting for {nameOf(state, hand.toAct)}…</h2>
           <p className="hint">Their phone (or the host) enters what they do.</p>
         </section>
       )}
@@ -69,7 +70,7 @@ function ActionPanel({ game, state, potTotal }: { game: Game; state: GameState; 
   const typed = parse(amount);
   return (
     <section className="card action">
-      <h2>{isMe ? "Your turn" : `${name} to act`}</h2>
+      <h2 className="with-avatar"><PlayerAvatar state={state} id={id} size={30} />{isMe ? "Your turn" : `${name} to act`}</h2>
       {legal.callAmount > 0 && <p className="muted">{money(legal.callAmount)} to call</p>}
       <div className="row actions">
         <button type="button" disabled={busy} onClick={() => act({ kind: "fold" })}>
@@ -159,7 +160,7 @@ function QuickEntry({ game, state }: { game: Game; state: GameState }) {
       <form onSubmit={submit} className="stack">
         {rows.map((r, i) => (
           <div key={r.playerId} className="row center">
-            <span className="grow">{nameOf(state, r.playerId)}</span>
+            <span className="row-name">{nameOf(state, r.playerId)}</span>
             <MoneyInput
               value={r.amount}
               label={`${nameOf(state, r.playerId)} total`}
@@ -236,7 +237,7 @@ function Awarding({ game, state }: { game: Game; state: GameState }) {
                         aria-pressed={winners.includes(id)}
                         onClick={() => toggle(id)}
                       >
-                        {nameOf(state, id)}
+                        <PlayerTag state={state} id={id} />
                       </button>
                     ))}
                   </div>

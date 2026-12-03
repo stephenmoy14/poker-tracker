@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { amountToInput, centsToInput, clampToUnit, parseAmount, parseDollars } from "../money";
-import { rejectionReason, removeAt, replaceAt, stamp, strip, undoLast } from "../log";
+import { rejectionReason, removeAt, replaceAt, stamp, standardBuyIn, strip, undoLast, withoutLastHand } from "../log";
 import { replay } from "../../engine/replay";
 import type { GameEvent } from "../../engine/types";
 
@@ -95,5 +95,40 @@ describe("event log operations", () => {
     expect(rejectionReason(state, stamp({ type: "rebuy", playerId: "ann", amount: 33 }))).toContain("multiple");
     expect(rejectionReason(state, stamp({ type: "rebuy", playerId: "ann", amount: 100 }))).toBeNull();
     expect(replay(log).state).toEqual(state);
+  });
+});
+
+describe("standard buy-in and undoing a hand", () => {
+  const ev = (e: Parameters<typeof stamp>[0]) => stamp(e);
+  const created = ev({ type: "game_created", config: { smallBlind: 10, bigBlind: 25, unit: 5, currency: "USD", maxSeats: 10 } });
+  const join = (id: string, seat: number, buyIn: number) =>
+    ev({ type: "player_joined", playerId: id, name: id, seat, buyIn });
+
+  it("picks the buy-in most people used, ties to the latest", () => {
+    expect(standardBuyIn([created])).toBeNull();
+    expect(standardBuyIn([created, join("a", 1, 2000), join("b", 2, 5000), join("c", 3, 2000)])).toBe(2000);
+    expect(standardBuyIn([created, join("a", 1, 2000), join("b", 2, 5000)])).toBe(5000);
+  });
+
+  it("undoing a hand removes the deal, actions and awards, and keeps everything else", () => {
+    const before = [created, join("a", 1, 1000), join("b", 2, 1000)];
+    const hand1 = [
+      ev({ type: "hand_started", buttonSeat: 1 }),
+      ev({ type: "action", playerId: "a", action: { kind: "fold" } }),
+    ];
+    const hand2 = [ev({ type: "hand_started", buttonSeat: 2 })];
+    const midHandJoin = join("c", 3, 1000);
+    const hand2more = [ev({ type: "action", playerId: "b", action: { kind: "call" } })];
+    const log = [...before, ...hand1, ...hand2, midHandJoin, ...hand2more];
+    expect(replay(log).error).toBeNull();
+
+    const undone = withoutLastHand(log);
+    expect(undone.map((e) => e.id)).toEqual([...before, ...hand1, midHandJoin].map((e) => e.id));
+    const { state, error } = replay(undone);
+    expect(error).toBeNull();
+    expect(state!.handsPlayed).toBe(1);
+    expect(state!.players.c!.stack).toBe(1000); // the newcomer is still seated
+    expect(replay(withoutLastHand(undone)).state!.handsPlayed).toBe(0);
+    expect(() => withoutLastHand(before)).toThrow("No hand to undo");
   });
 });

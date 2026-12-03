@@ -15,6 +15,8 @@ export interface Game {
   undo(): Promise<string | null>;
   replaceEvent(index: number, next: NewEvent): Promise<string | null>;
   deleteEvent(index: number): Promise<string | null>;
+  /** Host only: take back the most recent hand entirely (log.ts withoutLastHand). */
+  undoHand(): Promise<string | null>;
   /** A change is on its way to the server. */
   pending: boolean;
   /** This browser refused to save (local games only). */
@@ -43,6 +45,23 @@ export interface RoomInfo {
   backendLabel: string;
   claim(playerId: PlayerId | null): Promise<string | null>;
   release(playerId: PlayerId): Promise<string | null>;
+  /**
+   * Set when the host's phone has gone quiet (never on the host's own
+   * phone). `claimIn` counts down to 0, when anyone can take over.
+   */
+  hostLost: { claimIn: number; away: boolean } | null;
+  /** Has this phone been heard from recently? */
+  online(uid: string): boolean;
+  /** Did this phone say it's locked / in the background? */
+  away(uid: string): boolean;
+  /** Something wrong on the server's side that the owner should fix (e.g. a migration not run). */
+  serverProblem: string | null;
+  /** Host only: delete the game for everyone, then go home. */
+  deleteRoom(): Promise<string | null>;
+  /** Host only: hand hosting to another phone. */
+  transferHost(uid: string): Promise<string | null>;
+  /** Take over as host after the host's phone has been gone a while. */
+  claimHost(): Promise<string | null>;
 }
 
 export const EVERYTHING: Capabilities = { host: true, actFor: () => true, undo: true };

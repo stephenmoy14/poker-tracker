@@ -3,8 +3,10 @@ import type { GameState, PlayerId } from "../../engine/types";
 import { seatAfter, seatedPlayers } from "../../engine/seats";
 import { isBetweenHands } from "../../engine/hand";
 import type { Game } from "../game";
-import { newId } from "../log";
+import { newId, standardBuyIn } from "../log";
 import { ErrorText, MoneyInput, useAmounts } from "../ui";
+import { defaultAvatar } from "../../engine/avatar";
+import { AvatarField } from "./Avatar";
 
 /**
  * Adds a player at a chosen spot: "between Ann and Ben". The engine turns
@@ -26,7 +28,8 @@ export function AddPlayer({
   // Default spot: after the last seated player (i.e. at the end).
   const [after, setAfter] = useState<PlayerId | null>(initialAfter ?? seated[seated.length - 1]?.id ?? null);
   const [name, setName] = useState("");
-  const [buyIn, setBuyIn] = useState(() => toInput(lastJoinBuyIn(game) ?? state.config.bigBlind * 100));
+  const [buyIn, setBuyIn] = useState(() => toInput(standardBuyIn(game.events) ?? state.config.bigBlind * 100));
+  const [avatar, setAvatar] = useState(() => defaultAvatar(state));
   const [error, setError] = useState<string | null>(null);
 
   if (seated.length >= state.config.maxSeats) return <p className="muted">The table is full.</p>;
@@ -41,6 +44,7 @@ export function AddPlayer({
       name,
       seat: seatAfter(state, after),
       buyIn: amount,
+      avatar,
     });
     setError(reason);
     if (!reason) onDone?.();
@@ -64,6 +68,7 @@ export function AddPlayer({
           <MoneyInput value={buyIn} onChange={setBuyIn} label="Buy-in" />
         </label>
       </div>
+      <AvatarField name={name} value={avatar} onChange={setAvatar} />
       {spots.length > 0 && (
         <label>
           Sits
@@ -90,12 +95,4 @@ export function AddPlayer({
       </div>
     </form>
   );
-}
-
-function lastJoinBuyIn(game: Game): number | null {
-  for (let i = game.events.length - 1; i >= 0; i--) {
-    const e = game.events[i]!;
-    if (e.type === "player_joined") return e.buyIn;
-  }
-  return null;
 }

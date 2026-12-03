@@ -25,7 +25,10 @@ Authentication → Sign In / Providers → turn on **Allow anonymous sign-ins**.
 SQL Editor → New query → paste all of `supabase/migrations/0001_rooms.sql`
 → Run. It should finish with "Success. No rows returned". Then do the same
 with `supabase/migrations/0002_hardening.sql`, then
-`supabase/migrations/0003_keepalive.sql` (always in number order; when a new
+`supabase/migrations/0003_keepalive.sql`, then
+`supabase/migrations/0004_host_handover.sql`, then
+`supabase/migrations/0005_expiry_limits_away.sql`, then
+`supabase/migrations/0006_avatars.sql` (always in number order; when a new
 file appears later, run just that one, once).
 
 This creates the `rooms`, `room_members` and `events` tables, the functions
@@ -42,11 +45,13 @@ select
                        'undo_last','replace_log','claim_player','release_player')) as app_functions,
   exists (select 1 from pg_tables where tablename = 'rate_limit_hits') as hardening,
   exists (select 1 from pg_proc where proname = 'ping') as keepalive,
+  exists (select 1 from pg_proc where proname = 'claim_host') as host_handover,
+  exists (select 1 from pg_proc where proname = 'delete_room') as expiry_limits,
   exists (select 1 from pg_publication_tables
             where pubname = 'supabase_realtime' and tablename = 'rooms') as live_updates;
 ```
 
-You want **8 · true · true · true**.
+You want **8 · true · true · true · true · true**.
 
 ## 4. Point the app at it
 
@@ -123,8 +128,14 @@ the whole time.
 
 ## Limits worth knowing
 
-- The host is whoever created the room, on that browser. If the host clears
-  their browser data, nobody can do host-only things in that room any more.
+- There's one host at a time. The host can hand over under **Phones &
+  seats**. If the host's phone goes quiet, the other phones show a banner
+  after 25 seconds and offer **Become host** 30 seconds later (5 minutes if
+  the host's phone said it was only locked or in the background).
+- Shared games are deleted 14 days after anyone last opened them (checked by
+  the daily keep-alive ping). A phone can host 5 unfinished games at once.
+- If the app says "The game server needs an update", a migration file
+  hasn't been run yet.
 - Supabase limits anonymous sign-ins per IP address per hour (30 by default).
   A table of phones on one Wi-Fi is well under that.
 - The rate limits are per phone (per anonymous sign-in). Someone determined

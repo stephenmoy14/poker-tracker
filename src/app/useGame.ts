@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { GameEvent } from "../engine/types";
 import { replay } from "../engine/replay";
-import { type NewEvent, rejectionReason, removeAt, replaceAt, stamp, undoLast } from "./log";
+import { type NewEvent, rejectionReason, removeAt, replaceAt, stamp, undoLast, withoutLastHand } from "./log";
 import { loadEvents, saveEvents } from "./storage";
 import { EVERYTHING, type Game } from "./game";
 
@@ -51,6 +51,7 @@ export function useGame(gameId: string): Game {
     undo: change((prev) => (prev.length > 1 ? undoLast(prev) : prev)),
     replaceEvent: (index, next) => change((prev) => replaceAt(prev, index, next))(),
     deleteEvent: (index) => change((prev) => removeAt(prev, index))(),
+    undoHand: change(withoutLastHand),
     pending: false,
     saveFailed,
     can: EVERYTHING,

@@ -56,3 +56,40 @@ export function strip(event: GameEvent): NewEvent {
   const { id: _id, at: _at, ...rest } = event;
   return rest as NewEvent;
 }
+
+/**
+ * The buy-in most players joined with (ties go to the most recent), for the
+ * one-tap rebuy and the add-player default. Null before anyone has joined.
+ */
+export function standardBuyIn(events: readonly GameEvent[]): number | null {
+  const counts = new Map<number, { n: number; last: number }>();
+  events.forEach((e, i) => {
+    if (e.type !== "player_joined") return;
+    counts.set(e.buyIn, { n: (counts.get(e.buyIn)?.n ?? 0) + 1, last: i });
+  });
+  let best: { amount: number; n: number; last: number } | null = null;
+  for (const [amount, c] of counts) {
+    if (!best || c.n > best.n || (c.n === best.n && c.last > best.last)) best = { amount, ...c };
+  }
+  return best?.amount ?? null;
+}
+
+const HAND_EVENTS = new Set<GameEvent["type"]>(["hand_started", "action", "hand_fast_entry", "pot_awarded"]);
+
+/** Position of the last hand_started, or -1. */
+export function lastHandStart(events: readonly GameEvent[]): number {
+  for (let i = events.length - 1; i >= 0; i--) if (events[i]!.type === "hand_started") return i;
+  return -1;
+}
+
+/**
+ * Takes back the most recent hand: its deal, every action and every pot
+ * award. Anything else entered since (a player joining mid-hand, a rebuy
+ * after it) stays. The table goes back to just before that deal, with the
+ * same button suggested, so it can be dealt again.
+ */
+export function withoutLastHand(events: readonly GameEvent[]): GameEvent[] {
+  const start = lastHandStart(events);
+  if (start < 0) throw new Error("No hand to undo");
+  return events.filter((e, i) => i < start || !HAND_EVENTS.has(e.type));
+}

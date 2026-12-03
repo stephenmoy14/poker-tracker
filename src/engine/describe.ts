@@ -68,6 +68,9 @@ export function describeEvent(before: GameState | null, after: GameState, event:
     case "player_joined":
       say(`${name(event.playerId)} joins in seat ${event.seat} with ${money(event.buyIn)}`);
       break;
+    case "player_avatar":
+      say(`${name(event.playerId)} changes their look`);
+      break;
     case "rebuy":
       say(`${name(event.playerId)} rebuys ${money(event.amount)}`);
       break;

@@ -2,7 +2,8 @@ import type { GameState } from "../../engine/types";
 import { isBetweenHands } from "../../engine/hand";
 import { settlement } from "../../engine/settlement";
 import type { Game } from "../game";
-import { ConfirmButton, nameOf, useAmounts } from "../ui";
+import { ConfirmButton, useAmounts } from "../ui";
+import { PlayerTag } from "../components/Avatar";
 
 export function SettleScreen({ game, state }: { game: Game; state: GameState }) {
   const { fmt: money, signed: signedMoney, isChips } = useAmounts();
@@ -62,7 +63,7 @@ export function SettleScreen({ game, state }: { game: Game; state: GameState }) 
           <ul className="payments">
             {payments.map((p, i) => (
               <li key={i}>
-                <strong>{nameOf(state, p.from)}</strong> pays <strong>{nameOf(state, p.to)}</strong>
+                <strong><PlayerTag state={state} id={p.from} /></strong> pays <strong><PlayerTag state={state} id={p.to} /></strong>
                 <span className="num">{money(p.amount)}</span>
               </li>
             ))}

@@ -199,13 +199,22 @@ Done (tests passing):
   sync client with conflict handling (tested with simulated phones), room
   UI; a 3-phone hand was played through in a real browser using the
   tabs backend
+- Host hand-over (0004): manual "Make host", and "Become host" for anyone
+  after the host's phone has been silent 55 s; tested on Postgres, with
+  simulated phones and in the browser
+- Undo a whole hand (host), one-tap standard rebuy, yellow turn highlight,
+  round bet chips, log dividers, stronger header
+- 0005: rooms expire 14 days after anyone last opened them; 5 unfinished
+  hosted games per phone; host can delete a game; locked-phone detection
+  (5-minute takeover wait instead of ~1 minute); labelled Stack / Won-lost
+  columns; labelled fields line up with their buttons
 
 Next:
-1. Try shared games on real phones at a real game; collect fixes
-2. Add the keep-alive secrets on GitHub (SUPABASE.md step 6)
-3. Write up the design for public online games (server-run hands, hidden
+1. Run `0004_host_handover.sql` and `0005_expiry_limits_away.sql` in
+   Supabase, then try shared games on real phones at a real game; collect fixes
+2. Write up the design for public online games (server-run hands, hidden
    cards, timers, accounts) before building any of it
-4. Later: real card dealing (each phone sees its own hole cards)
+3. Later: real card dealing (each phone sees its own hole cards)
 
 ## UI (phase 1, single device)
 
@@ -320,6 +329,71 @@ code with no accounts (Supabase anonymous sign-in); assume everyone's online
   - Not covered: someone making many anonymous sign-ins to dodge per-phone
     limits (Supabase's per-IP sign-in limit slows it; CAPTCHA stops it), and
     turn order still being checked on the phone only.
+- **Host hand-over (`0004_host_handover.sql`):** exactly one host per room
+  (unique index on `room_members (room_id) where is_host`). No co-hosts, so
+  undo and edits never race between two hosts.
+  - Presence: `room_members.last_seen`. Every phone calls `heartbeat()` every
+    10 s (and when it wakes up or reconnects); it updates only that column
+    (skipped if checked in within 3 s) and returns seconds-since-seen for
+    every phone, by the server's clock, so phone clocks don't matter. It
+    doesn't touch `rooms`, so it doesn't wake every phone over Realtime.
+    The snapshot includes `seenAgo` too. Between heartbeats the phone counts
+    up locally (`RoomClient.secondsSilent`).
+  - Host lost: on other phones, when the host has been silent > 25 s
+    (`HOST_LOST_AFTER`), a banner says the connection to the host's phone
+    was lost, with a 30 s countdown (`CLAIM_WAIT`); then "Become host" is
+    offered to everyone (trusted friends). A phone that hasn't heard from
+    the server itself for 25 s shows nothing, since it may be the one that's
+    offline.
+  - `claim_host()`: allowed once the host has been silent ≥ 50 s by the
+    server's clock (5 s under what phones wait, so an offered button is
+    never refused for timing). The room row lock serialises simultaneous
+    claims; the loser is told "The host's phone is connected again" (the
+    winner is now host and online).
+  - `transfer_host(uid)`: host only, under "Phones & seats" → "Hand over
+    hosting" (online dot per phone). The old host becomes a player/watcher.
+  - Both use `_make_host` (clear then set, so the index never sees two hosts)
+    and update `rooms.host_uid` + `updated_at` so every phone reloads.
+  - Rules mirrored in `rules.ts` (`transferRefusal`, `claimHostRefusal`) and
+    the stand-in server.
+- **Expiry, limits, deleting (`0005_expiry_limits_away.sql`):**
+  - A room expires 14 days after its latest `room_members.last_seen`, i.e.
+    after anyone last had it open (heartbeats refresh it; opening is the
+    refresh, no button). `_delete_expired_rooms()` runs in `ping()` (the
+    daily keep-alive, so cleanup needs no pg_cron) and in `create_room`.
+  - A phone may host at most 5 unfinished rooms (no `game_ended` event).
+    `create_room` checks this, then calls 0002's version (renamed
+    `_create_room_unlimited`, not callable directly).
+  - `delete_room()`: host only, under Phones & seats. Other phones find out
+    on their next heartbeat or reload: `room_snapshot`/`heartbeat` on a
+    missing room say "This game was deleted, or expired…".
+  - Local games (one phone) don't expire; they're deleted from Home.
+- **Locked phones (`set_away`, `room_members.away`):** when the page is
+  hidden (screen locked, app switched, other tab) the phone sends
+  `set_away(true)` with a keepalive fetch, and stops heartbeating while
+  hidden (otherwise a throttled background tab keeps clearing "away", then
+  looks vanished when the browser freezes it). Closing the page
+  (`pagehide`, not persisted) sends `set_away(false)`: gone, short wait.
+  Chrome fires `pagehide` before `visibilitychange` on close, so once
+  closing, "away" isn't sent; `p_at` (phone clock, closed = +1 ms) stops a
+  late "away" overriding "closed". Any heartbeat clears away.
+  - Host away: others see a quiet grey note after 25 s ("locked or in the
+    background… anyone can take over in 4:35"); claim after 300 s (server
+    290 s). Host vanished without a word (dead battery, lost signal, some
+    app-swipes): the amber banner and ~55 s as before.
+  - Phones & seats shows "locked" vs "offline" per phone.
+- **Server outdated:** a missing database function ("Could not find the
+  function…") shows "The game server needs an update: run the newest files
+  in supabase/migrations" instead of failing silently.
+- **Undo a hand:** host-only "Undo this hand" (during a hand) / "Undo hand
+  #N" (after it). `withoutLastHand` (`src/app/log.ts`) removes the last
+  `hand_started` and every action, quick entry and award after it, but
+  keeps other events entered meanwhile (mid-hand joins, rebuys after the
+  hand). Sent as a `replace_log`, so it isn't retried after a conflict.
+  There's no redo: re-enter the hand, or deal again.
+- **Standard buy-in:** `standardBuyIn` = the buy-in most players joined
+  with (ties to the latest); used for the one-tap "Rebuy $X" and as the
+  add-player default.
 - **Keep-alive (`0003_keepalive.sql`, `.github/workflows/keep-alive.yml`):**
   `ping()` (callable with the public key, reads one row, returns 'ok') is
   called daily by a GitHub Action using repo secrets `SUPABASE_URL` and
@@ -337,7 +411,7 @@ code with no accounts (Supabase anonymous sign-in); assume everyone's online
 - **Tests:** `src/sync/__tests__/sync.test.ts` (several simulated phones on
   the stand-in server: permissions, stale phones, simultaneous taps, undo,
   edits, claims, server stamping, event checks); `supabase/tests/rooms.test.sql`
-  and `hardening.test.sql` (same rules plus the limits against real
+  `hardening.test.sql`, `handover.test.sql` and `expiry.test.sql` (same rules plus the limits against real
   Postgres; `npm run test:db`).
 
 ## Working agreement

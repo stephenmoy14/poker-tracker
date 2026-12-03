@@ -152,6 +152,7 @@ export function Home({ onOpen, onOpenRoom }: { onOpen: (id: string) => void; onO
       {rooms.length > 0 && (
         <section className="card">
           <h2>Shared games</h2>
+          <p className="hint">Deleted 14 days after anyone last opens them. Forget only removes a game from this phone.</p>
           <ul className="list">
             {rooms.map((r) => (
               <li key={r.code} className="list-row">

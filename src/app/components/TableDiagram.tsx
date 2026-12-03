@@ -1,6 +1,8 @@
 import type { GameState, HandPlayer, PlayerId } from "../../engine/types";
 import { seatedPlayers } from "../../engine/seats";
 import { useAmounts } from "../ui";
+import { avatarOf } from "../../engine/avatar";
+import { AvatarIcon } from "./Avatar";
 
 // An oval table with players placed clockwise in seat order. The layout stays
 // put during a hand (first seat at the bottom), so people find themselves in
@@ -131,6 +133,7 @@ export function TableDiagram({
               style={{ left: `${pos.left}%`, top: `${pos.top}%` }}
               aria-current={toAct ? "true" : undefined}
             >
+              <AvatarIcon avatar={avatarOf(p)} name={p.name} size={crowded ? 26 : 32} />
               <div className="tile-name">
                 {p.name}
                 {button && <span className="dealer" title="Dealer button">D</span>}
@@ -146,7 +149,8 @@ export function TableDiagram({
             </div>
             {hp && hp.committedStreet > 0 && (
               <div className="bet-chip" style={{ left: `${betPos.left}%`, top: `${betPos.top}%` }}>
-                {fmt(hp.committedStreet)}
+                <span className="chip-icon" aria-hidden="true" />
+                <span className="chip-amount">{fmt(hp.committedStreet)}</span>
               </div>
             )}
           </div>

@@ -2,6 +2,7 @@ import type { GameConfig, GameEvent, GameState, ReplayResult } from "./types";
 import { assertValidAmount, type AmountStyle } from "./money";
 import { applyAction, applyFastEntry, awardNextPot, isBetweenHands, startHand } from "./hand";
 import { makeRoom } from "./seats";
+import { assertValidAvatar } from "./avatar";
 
 /**
  * Applies one event and returns the new state. Never changes `state`.
@@ -35,6 +36,7 @@ export function applyEvent(state: GameState | null, event: GameEvent): GameState
       if (!name) throw new Error("A player needs a name");
       if (name.length > 40) throw new Error("Names can be up to 40 characters");
       assertPositive(event.buyIn, unit, "Buy-in", s.config);
+      if (event.avatar !== undefined) assertValidAvatar(event.avatar);
       const seat = makeRoom(s, event.seat); // squeezes in, moving others if needed
       s.players[event.playerId] = {
         id: event.playerId,
@@ -43,7 +45,17 @@ export function applyEvent(state: GameState | null, event: GameEvent): GameState
         stack: event.buyIn,
         totalBuyIn: event.buyIn,
         status: "seated",
+        ...(event.avatar ? { avatar: { ...event.avatar } } : {}),
       };
+      break;
+    }
+
+    case "player_avatar": {
+      // Cosmetic: allowed mid-hand and for players who have left.
+      const p = s.players[event.playerId];
+      if (!p) throw new Error(`No player ${event.playerId}`);
+      assertValidAvatar(event.avatar);
+      p.avatar = { ...event.avatar };
       break;
     }
 

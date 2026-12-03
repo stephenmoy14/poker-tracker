@@ -2,7 +2,9 @@ import { describe, it, expect } from "vitest";
 import { MemoryHub } from "../memoryBackend";
 import { RoomClient } from "../roomClient";
 import { stamp } from "../../app/log";
-import { HOST_ONLY, NOT_YOURS, WATCHING } from "../rules";
+import {
+  AWAY_CLAIM_AFTER, CLAIM_AFTER, HOST_ASLEEP, HOST_BACK, HOST_LOST_AFTER, HOST_ONLY, NOT_YOURS, ROOM_GONE, TOO_MANY_GAMES, WATCHING,
+} from "../rules";
 import { isUnreachable } from "../errors";
 
 // Several simulated phones sharing one stand-in server.
@@ -14,7 +16,8 @@ async function setup() {
   const hub = new MemoryHub();
   const hostBackend = hub.client("host-uid");
   const { roomId, code } = await hostBackend.createRoom("Friday", [created()]);
-  const host = new RoomClient(hostBackend, roomId);
+  const clock = () => hub.now; // phones and server share one fake clock
+  const host = new RoomClient(hostBackend, roomId, clock);
   await host.refresh();
   for (const [id, seat] of [["ann", 1], ["ben", 2], ["cam", 3]] as const) {
     expect(await host.submit({ type: "player_joined", playerId: id, name: id.toUpperCase(), seat, buyIn: 1000 })).toBeNull();
@@ -22,7 +25,7 @@ async function setup() {
   const phone = async (uid: string, playerId: string | null) => {
     const backend = hub.client(uid);
     await backend.joinRoom(code.toLowerCase()); // codes aren't case-sensitive
-    const client = new RoomClient(backend, roomId);
+    const client = new RoomClient(backend, roomId, clock);
     await client.refresh();
     if (playerId) expect(await client.claim(playerId)).toBeNull();
     return client;
@@ -185,6 +188,170 @@ describe("shared games", () => {
     hub.client("host-uid").subscribe(roomId, () => heard++);
     await host.submit({ type: "rebuy", playerId: "ann", amount: 100 });
     expect(heard).toBe(1);
+  });
+});
+
+describe("undoing a whole hand", () => {
+  it("only the host can take back a hand; everyone sees it gone", async () => {
+    const { host, phone } = await setup();
+    const ann = await phone("ann-phone", "ann");
+    expect(await host.submit({ type: "hand_started", buttonSeat: 3 })).toBeNull();
+    expect(await host.submit({ type: "action", playerId: "cam", action: { kind: "call" } })).toBeNull();
+    await ann.refresh();
+    expect(await ann.undoHand()).toBe(HOST_ONLY);
+    expect(await host.undoHand()).toBeNull();
+    await ann.refresh();
+    expect(ann.replayed.state!.hand).toBeNull();
+    expect(ann.replayed.state!.players.ben!.stack).toBe(1000); // blinds back
+  });
+});
+
+describe("handing over the host role", () => {
+  const wait = (hub: MemoryHub, seconds: number) => (hub.now += seconds * 1000);
+
+  it("the host can hand over to another phone; there's only ever one host", async () => {
+    const { host, phone } = await setup();
+    const ann = await phone("ann-phone", "ann");
+    expect(await ann.transferHost("ann-phone")).toBe(HOST_ONLY);
+    expect(await host.transferHost("host-uid")).toBe("You're already the host");
+    expect(await host.transferHost("nobody")).toBe("That phone isn't in this game");
+    expect(await host.transferHost("ann-phone")).toBeNull();
+    await ann.refresh();
+    expect(ann.me!.isHost).toBe(true);
+    expect(host.me!.isHost).toBe(false);
+    expect(ann.snapshot!.members.filter((m) => m.isHost).length).toBe(1);
+    // Powers move with it.
+    expect(await host.submit({ type: "rebuy", playerId: "ann", amount: 100 })).toBe(WATCHING);
+    expect(await ann.submit({ type: "rebuy", playerId: "ben", amount: 100 })).toBeNull();
+  });
+
+  it("heartbeats tell every phone how long the host has been quiet", async () => {
+    const { hub, host, phone } = await setup();
+    const ann = await phone("ann-phone", "ann");
+    await ann.heartbeat();
+    expect(ann.hostSilentFor()).toBe(0);
+    wait(hub, 8);
+    expect(ann.hostSilentFor()).toBe(8); // counted up locally between heartbeats
+    await host.heartbeat();
+    await ann.heartbeat();
+    expect(ann.hostSilentFor()).toBe(0);
+    wait(hub, 30);
+    await ann.heartbeat();
+    expect(ann.hostSilentFor()! > HOST_LOST_AFTER).toBe(true);
+  });
+
+  it("a phone that hasn't heard from the server itself doesn't blame the host", async () => {
+    const { hub, phone } = await setup();
+    const ann = await phone("ann-phone", "ann");
+    await ann.heartbeat();
+    wait(hub, HOST_LOST_AFTER + 5); // Ann's own heartbeats stopped (she's the one offline)
+    expect(ann.hostSilentFor()).toBeNull();
+  });
+
+  it("anyone can claim host once the host has been gone long enough", async () => {
+    const { hub, host, phone } = await setup();
+    const ann = await phone("ann-phone", "ann");
+    const ben = await phone("ben-phone", "ben");
+    wait(hub, HOST_LOST_AFTER + 1);
+    await ann.heartbeat();
+    expect(await ann.claimHost()).toBe(HOST_BACK); // banner showing, but not long enough yet
+    wait(hub, CLAIM_AFTER - HOST_LOST_AFTER);
+    await ann.heartbeat();
+    await ben.heartbeat();
+    expect(ann.hostSilentFor()! >= CLAIM_AFTER).toBe(true);
+    expect(await ann.claimHost()).toBeNull();
+    expect(await ben.claimHost()).toBe(HOST_BACK); // Ann got there first and she's online
+    await host.refresh();
+    expect(host.me!.isHost).toBe(false);
+    expect(ann.me!.isHost).toBe(true);
+    expect(await ann.claimHost()).toBe("You're already the host");
+  });
+
+  it("if the host comes back in time, claiming is refused", async () => {
+    const { hub, host, phone } = await setup();
+    const ann = await phone("ann-phone", "ann");
+    wait(hub, 45);
+    await host.heartbeat(); // phone woke up
+    wait(hub, 20);
+    expect(await ann.claimHost()).toBe(HOST_BACK);
+  });
+
+  it("a heartbeat notices new phones", async () => {
+    const { host, phone } = await setup();
+    await phone("ann-phone", "ann");
+    expect(host.snapshot!.members.length).toBe(1);
+    await host.heartbeat();
+    expect(host.snapshot!.members.length).toBe(2);
+  });
+});
+
+describe("locked phones, deleting, limits and expiry", () => {
+  const wait = (hub: MemoryHub, seconds: number) => (hub.now += seconds * 1000);
+
+  it("a host whose phone is only locked gets 5 minutes, not 1", async () => {
+    const { hub, host, phone } = await setup();
+    const ann = await phone("ann-phone", "ann");
+    host.setAway(true); // screen locked
+    wait(hub, CLAIM_AFTER + 5);
+    await ann.heartbeat();
+    const status = ann.hostStatus()!;
+    expect(status.away).toBe(true);
+    expect(status.claimIn).toBe(AWAY_CLAIM_AFTER - CLAIM_AFTER - 5);
+    expect(await ann.claimHost()).toBe(HOST_ASLEEP);
+    wait(hub, AWAY_CLAIM_AFTER - CLAIM_AFTER);
+    await ann.heartbeat();
+    expect(ann.hostStatus()!.claimIn).toBe(0);
+    expect(await ann.claimHost()).toBeNull();
+  });
+
+  it("unlocking clears it; closing the page gets the short wait", async () => {
+    const { hub, host, phone } = await setup();
+    const ann = await phone("ann-phone", "ann");
+    host.setAway(true);
+    await host.heartbeat(); // unlocked
+    await ann.heartbeat();
+    expect(ann.hostStatus()!.away).toBe(false);
+    host.setAway(false); // page closed
+    wait(hub, CLAIM_AFTER);
+    await ann.heartbeat();
+    expect(await ann.claimHost()).toBeNull();
+  });
+
+  it("only the host can delete a game; then it's gone for everyone", async () => {
+    const { hub, roomId, host, phone } = await setup();
+    const ann = await phone("ann-phone", "ann");
+    expect(await ann.deleteRoom()).toBe(HOST_ONLY);
+    expect(await host.deleteRoom()).toBeNull();
+    expect(hub.data.rooms[roomId]).toBe(undefined);
+    let error = "";
+    await ann.refresh().catch((e: Error) => (error = e.message));
+    expect(error).toBe(ROOM_GONE);
+  });
+
+  it("a phone can host 5 unfinished games at once", async () => {
+    const hub = new MemoryHub();
+    const me = hub.client("busy");
+    const ids: string[] = [];
+    for (let i = 0; i < 5; i++) ids.push((await me.createRoom(`G${i}`, [created()])).roomId);
+    let error = "";
+    await me.createRoom("G6", [created()]).catch((e: Error) => (error = e.message));
+    expect(error).toBe(TOO_MANY_GAMES);
+    const first = new RoomClient(me, ids[0]!);
+    await first.refresh();
+    expect(await first.submit({ type: "game_ended" })).toBeNull();
+    expect((await me.createRoom("G6", [created()])).code.length).toBe(6);
+  });
+
+  it("games nobody opens for 14 days are deleted", async () => {
+    const hub = new MemoryHub();
+    const me = hub.client("host");
+    const old = await me.createRoom("Old", [created()]);
+    wait(hub, 7 * 86400);
+    const recent = await me.createRoom("Recent", [created()]);
+    wait(hub, 8 * 86400); // Old: 15 days, Recent: 8 days
+    await me.createRoom("New", [created()]);
+    expect(hub.data.rooms[old.roomId]).toBe(undefined);
+    expect(hub.data.rooms[recent.roomId]!.name).toBe("Recent");
   });
 });
 

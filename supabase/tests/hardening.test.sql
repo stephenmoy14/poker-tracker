@@ -98,7 +98,9 @@ declare ok int := 0; refused text;
 begin
   for i in 1..12 loop
     begin
-      perform create_room('spam', jsonb_build_array(jsonb_build_object('id', 'g' || i, 'type', 'game_created')));
+      -- Each one already ended, so 0005's limit of 5 unfinished games doesn't get in the way.
+      perform create_room('spam', jsonb_build_array(jsonb_build_object('id', 'g' || i, 'type', 'game_created'),
+                                                    jsonb_build_object('id', 'e' || i, 'type', 'game_ended')));
       ok := ok + 1;
     exception when others then refused := sqlerrm; exit;
     end;

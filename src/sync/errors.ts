@@ -8,6 +8,10 @@ export const SERVER_ASLEEP =
   "the host can wake it from the Supabase dashboard (Resume project), which takes a minute or two. " +
   "Games kept on this phone still work.";
 
+/** The database is missing a function the app calls: a migration hasn't been run. */
+export const SERVER_OUTDATED =
+  "The game server needs an update: run the newest files in supabase/migrations in the Supabase SQL editor (see SUPABASE.md).";
+
 export class UnreachableError extends Error {
   constructor() {
     super(SERVER_ASLEEP);

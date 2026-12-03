@@ -2,12 +2,13 @@ import { useMemo, useRef, useState } from "react";
 import type { GameState, PlayerId } from "../../engine/types";
 import { dealablePlayers, suggestButtonSeat } from "../../engine/hand";
 import type { Game } from "../game";
-import { ErrorText, nameOf, useAmounts } from "../ui";
+import { ConfirmButton, ErrorText, nameOf, useAmounts } from "../ui";
 import { lastActionOf } from "../lastAction";
 import { PlayersPanel } from "../components/PlayersPanel";
 import { HandView } from "../components/HandView";
 import { TableDiagram } from "../components/TableDiagram";
 import { AddPlayer } from "../components/AddPlayer";
+import { PlayerTag } from "../components/Avatar";
 
 export function TableScreen({ game, state }: { game: Game; state: GameState }) {
   const hand = state.hand;
@@ -50,10 +51,14 @@ export function TableScreen({ game, state }: { game: Game; state: GameState }) {
           <p>See the results tab. Undo reopens the game.</p>
         </section>
       ) : inHand ? (
-        <HandView key={game.events.length} game={game} state={state} />
+        <>
+          <HandView key={game.events.length} game={game} state={state} />
+          {game.can.host && <UndoHand game={game} label="Undo this hand" />}
+        </>
       ) : (
         <>
           {hand && <LastHand state={state} />}
+          {hand && game.can.host && <UndoHand game={game} label={`Undo hand #${hand.number}`} />}
           <StartHand key={game.events.length} game={game} state={state} />
           <PlayersPanel game={game} state={state} />
           {addAfter === undefined && game.can.host && (
@@ -80,9 +85,12 @@ function LastHand({ state }: { state: GameState }) {
         {awards.map((a) => (
           <li key={a.potIndex}>
             {hand.pots.length > 1 ? `${potTitle(a.potIndex)}: ` : ""}
-            {Object.entries(a.payouts)
-              .map(([id, amount]) => `${nameOf(state, id)} wins ${fmt(amount)}`)
-              .join(", ")}
+            {Object.entries(a.payouts).map(([id, amount], j) => (
+              <span key={id}>
+                {j > 0 && ", "}
+                <PlayerTag state={state} id={id} /> wins {fmt(amount)}
+              </span>
+            ))}
           </li>
         ))}
         {hand.uncalledReturn && (
@@ -145,6 +153,26 @@ function StartHand({ game, state }: { game: Game; state: GameState }) {
       <p className="hint">Blinds post automatically. Sitting-out players and players with no chips are skipped.</p>
       <ErrorText>{error}</ErrorText>
     </section>
+  );
+}
+
+/**
+ * Takes back a whole hand (misdeal, wrong hand recorded): the deal, every
+ * action and award. The button goes back to the same player, ready to deal again.
+ */
+function UndoHand({ game, label }: { game: Game; label: string }) {
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <div className="center-row">
+      <ConfirmButton
+        label={label}
+        confirmLabel="Undo the whole hand?"
+        className="small subtle-button"
+        disabled={game.pending}
+        onConfirm={() => void game.undoHand().then(setError)}
+      />
+      <ErrorText>{error}</ErrorText>
+    </div>
   );
 }
 

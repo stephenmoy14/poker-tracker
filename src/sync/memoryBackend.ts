@@ -9,7 +9,9 @@ import type { SyncBackend } from "./types";
 export class MemoryHub {
   readonly data: ServerData = { rooms: {} };
   private ids = 0;
-  private readonly server = new RoomServer(this.data, () => `room${++this.ids}`);
+  /** The server's clock (ms); tests move it forward to simulate waiting. */
+  now = 1_000_000;
+  private readonly server = new RoomServer(this.data, () => `room${++this.ids}`, undefined, () => this.now);
   private readonly listeners = new Map<string, Set<() => void>>();
 
   client(uid: string): SyncBackend {
@@ -30,6 +32,11 @@ export class MemoryHub {
       replaceLog: (roomId: string, v: number, events: GameEvent[]) => run(roomId, () => s.replaceLog(uid, roomId, v, events)),
       claimPlayer: (roomId: string, p: PlayerId | null) => run(roomId, () => s.claimPlayer(uid, roomId, p)),
       releasePlayer: (roomId: string, p: PlayerId) => run(roomId, () => s.releasePlayer(uid, roomId, p)),
+      heartbeat: async (roomId: string) => s.heartbeat(uid, roomId),
+      transferHost: (roomId: string, to: string) => run(roomId, () => s.transferHost(uid, roomId, to)),
+      claimHost: (roomId: string) => run(roomId, () => s.claimHost(uid, roomId)),
+      setAway: (roomId: string, away: boolean, at: number) => s.setAway(uid, roomId, away, at),
+      deleteRoom: (roomId: string) => run(roomId, () => s.deleteRoom(uid, roomId)),
       subscribe: (roomId: string, onChange: () => void, onStatus?: (live: boolean) => void) => {
         const set = this.listeners.get(roomId) ?? new Set();
         set.add(onChange);

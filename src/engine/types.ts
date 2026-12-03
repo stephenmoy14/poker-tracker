@@ -33,7 +33,9 @@ export type GameEvent =
       name: string;
       seat: number;
       buyIn: Cents;
+      avatar?: Avatar;      // missing = initials on a colour picked from the id
     })
+  | (EventBase & { type: "player_avatar"; playerId: PlayerId; avatar: Avatar }) // any time; the player or the host
   | (EventBase & { type: "rebuy"; playerId: PlayerId; amount: Cents })   // between hands only
   | (EventBase & { type: "player_left"; playerId: PlayerId })            // between hands; stack is cashed out
   | (EventBase & { type: "player_sat_out"; playerId: PlayerId })         // between hands; keeps stack and seat
@@ -60,6 +62,12 @@ export interface FastEntry {
   folded: boolean;
 }
 
+/** How a player looks in the app. No emoji = their initials. See avatar.ts. */
+export interface Avatar {
+  color: string;  // one of AVATAR_COLORS
+  emoji?: string;
+}
+
 // ───────────── State: always computed by replay ─────────────
 
 export interface Player {
@@ -69,6 +77,7 @@ export interface Player {
   stack: Cents;       // chips behind, excluding chips committed in the current hand
   totalBuyIn: Cents;  // initial buy-in + rebuys
   status: "seated" | "sitting_out" | "left"; // sitting_out: skipped for blinds, button and dealing
+  avatar?: Avatar;
 }
 
 export type Street = "preflop" | "flop" | "turn" | "river" | "showdown";

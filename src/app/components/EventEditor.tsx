@@ -31,6 +31,8 @@ export function rawLabel(e: GameEvent, names: Record<string, string>, style: Amo
       return `Game created · blinds ${m(e.config.smallBlind)} / ${m(e.config.bigBlind)}`;
     case "player_joined":
       return `${e.name} joins in seat ${e.seat} with ${m(e.buyIn)}`;
+    case "player_avatar":
+      return `${n(e.playerId)} changes their look`;
     case "rebuy":
       return `${n(e.playerId)} rebuys ${m(e.amount)}`;
     case "player_left":
@@ -187,7 +189,7 @@ export function EventEditor({
       {draft.type === "hand_fast_entry" &&
         draft.entries.map((entry, i) => (
           <div key={entry.playerId} className="row center">
-            <span className="grow">{names[entry.playerId] ?? entry.playerId}</span>
+            <span className="row-name">{names[entry.playerId] ?? entry.playerId}</span>
             <MoneyInput value={text[`e${i}`] ?? ""} onChange={setT(`e${i}`)} />
             <label className="check">
               <input

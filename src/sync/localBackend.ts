@@ -71,6 +71,21 @@ export class LocalBackend implements SyncBackend {
   releasePlayer(roomId: string, playerId: PlayerId) {
     return this.run(roomId, (s) => s.releasePlayer(this.uid, roomId, playerId));
   }
+  heartbeat(roomId: string) {
+    return this.run(null, (s) => s.heartbeat(this.uid, roomId)); // not a change: no one is told
+  }
+  transferHost(roomId: string, toUid: string) {
+    return this.run(roomId, (s) => s.transferHost(this.uid, roomId, toUid));
+  }
+  claimHost(roomId: string) {
+    return this.run(roomId, (s) => s.claimHost(this.uid, roomId));
+  }
+  setAway(roomId: string, away: boolean, at: number) {
+    void this.run(null, (s) => s.setAway(this.uid, roomId, away, at)).catch(() => {}); // localStorage is synchronous, so this lands even as the tab closes
+  }
+  deleteRoom(roomId: string) {
+    return this.run(roomId, (s) => s.deleteRoom(this.uid, roomId));
+  }
 
   subscribe(roomId: string, onChange: () => void, onStatus?: (live: boolean) => void) {
     const onMessage = (e: MessageEvent) => {

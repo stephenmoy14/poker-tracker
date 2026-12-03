@@ -9,6 +9,10 @@ export interface Member {
   uid: string; // anonymous auth user id (one per phone/browser)
   isHost: boolean;
   playerId: PlayerId | null; // which player this phone acts for, if any
+  /** Seconds since the server last heard from this phone (by the server's clock). */
+  seenAgo: number;
+  /** The phone said it was going into the background (screen locked, app switched). */
+  away: boolean;
 }
 
 export interface RoomSnapshot {
@@ -36,9 +40,31 @@ export interface SyncBackend {
   claimPlayer(roomId: string, playerId: PlayerId | null): Promise<void>;
   /** Host only: free a player claimed by a phone that's gone. */
   releasePlayer(roomId: string, playerId: PlayerId): Promise<void>;
+  /**
+   * "I'm still here": records that this phone is online and returns how long
+   * ago every phone in the room was last heard from. Phones call it every
+   * few seconds. It doesn't count as a change to the room.
+   */
+  heartbeat(roomId: string): Promise<Presence>;
+  /** Host only: hand hosting to another phone in the room. */
+  transferHost(roomId: string, toUid: string): Promise<void>;
+  /** Become host because the host's phone has been silent too long (see rules.ts). */
+  claimHost(roomId: string): Promise<void>;
+  /**
+   * Sent as the page is hidden (`away` true: screen locked or app switched)
+   * or closed (`away` false: gone for good). Must work while the page is
+   * being frozen, so it's fire-and-forget. `at` is this phone's clock, so a
+   * late "away" can't override a later "closed".
+   */
+  setAway(roomId: string, away: boolean, at: number): void;
+  /** Host only: delete the game for everyone. */
+  deleteRoom(roomId: string): Promise<void>;
   /** Calls back on any change to the room; `onStatus` reports whether the live connection is up. */
   subscribe(roomId: string, onChange: () => void, onStatus?: (live: boolean) => void): () => void;
 }
+
+/** uid -> how long since that phone was last heard from, and whether it said it was going to sleep. */
+export type Presence = Record<string, { seenAgo: number; away: boolean }>;
 
 /** Someone else changed the log first. Reload, re-check, retry. */
 export class ConflictError extends Error {

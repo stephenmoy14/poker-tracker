@@ -33,15 +33,15 @@ Track in-person Texas Hold'em home games from your phone: blinds, turn order, si
 - Side pots for any number of all-ins, uncalled bets returned automatically
 - Split pots divided down to the smallest chip, odd chips dealt from the left of the button
 - **Quick entry**: skip action-by-action and just type what everyone put in
-- Oval **table view** with stacks, bets, dealer button and blinds; the player to act is enlarged and the last action shows in a bubble
+- Oval **table view** with stacks, bets, dealer button and blinds; the player to act is enlarged and highlighted in yellow, and the last action shows in a bubble
 
 **Players**
 - Add players any time, even mid-hand (they're dealt in next hand)
 - Sit someone **between two players**: seats shift automatically
-- Rebuys, sitting out (no missed blinds owed), leaving with their stack
+- One-tap **rebuy** for the usual buy-in (or any amount), sitting out (no missed blinds owed), leaving with their stack
 
 **Mistakes happen**
-- **Undo** the last action
+- **Undo** the last action, or **undo a whole hand** (misdeal? deal it again)
 - **Edit or delete** anything in the hand-by-hand log; anything that no longer makes sense afterwards is flagged, never silently skipped
 
 **End of the night**
@@ -53,6 +53,8 @@ Track in-person Texas Hold'em home games from your phone: blinds, turn order, si
 - The host starts a room and gets a 6-character code or link; no accounts needed
 - Each player links their phone to their seat and enters their own actions on their turn; the host can enter anything for anyone
 - Every phone updates live
+- **Hand over hosting** to another phone; if the host's phone dies, everyone sees a banner and anyone can take over after 30 seconds (5 minutes if the host's phone is just locked)
+- Shared games are kept until 14 days after anyone last opens them; a phone can host up to 5 unfinished games; the host can delete a game for everyone
 
 ## How to use it
 
@@ -72,6 +74,8 @@ Games on one phone are saved in that browser.
 3. When it's your turn, your phone says **Your turn**. Otherwise you'll see **Waiting for…**.
 4. The host deals, awards pots, manages players and fixes mistakes. A player can undo their own last action.
 5. If a phone dies, the host can free that seat under **Phones & seats** so a new phone can take it.
+6. The host can hand hosting to someone else under **Phones & seats**. If the host's phone dies or loses signal, the other phones say so; after 30 more seconds anyone can tap **Become host**. If the host's phone is only locked, the others see a quiet note and the wait is 5 minutes.
+7. Shared games are deleted 14 days after anyone last opens them. The host can delete one sooner under **Phones & seats**.
 
 ## How it works
 
@@ -177,7 +181,7 @@ The app is a static site, so any static host works. It's set up on **Vercel**:
 **Next**
 - [ ] Polish from real game nights (feedback welcome)
 - [ ] Optional chip value for chip games, to turn standings into payments
-- [ ] Admin page for the owner (list and clean up rooms, free a stuck host)
+- [ ] Admin page for the owner (list and clean up old rooms)
 
 **Public online games** (design first, then build)
 - [ ] Server-run hands: the server checks turn order and amounts, not just permissions
@@ -194,7 +198,7 @@ The app is a static site, so any static host works. It's set up on **Vercel**:
 ## Known limitations
 
 - **Turn order in shared games is checked on each phone**, not by the server. A deliberately tampered phone could add an out-of-turn action; it shows up as an invalid event for the host to delete. Fine among friends, and on the roadmap before public games.
-- **The host is tied to one browser.** If the host clears their browser data, nobody can do host-only things in that room.
+- **Telling a locked phone from a dead one is best effort.** Browsers announce "hidden" reliably but not always "closed" (swiping an app away on some phones looks like locking), so a closed host phone can sometimes get the 5-minute wait.
 - **Shared games need a connection.** If it drops, entry pauses until it reconnects. Games on one phone work offline.
 - **Rate limits are per sign-in**, so someone determined could dodge them with many anonymous sign-ins. Supabase's per-IP limit slows this; CAPTCHA would stop it.
 - Several short all-ins that together add up to a full raise don't reopen betting (casino rule TDA 43 says they would).

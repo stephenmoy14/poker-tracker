@@ -1,7 +1,7 @@
 import { createClient, type RealtimeChannel, type SupabaseClient } from "@supabase/supabase-js";
 import type { GameEvent, PlayerId } from "../engine/types";
-import { ConflictError, PermissionError, type RoomSnapshot, type SyncBackend } from "./types";
-import { isUnreachable, UnreachableError } from "./errors";
+import { ConflictError, PermissionError, type Presence, type RoomSnapshot, type SyncBackend } from "./types";
+import { isUnreachable, SERVER_OUTDATED, UnreachableError } from "./errors";
 
 // Shared games on Supabase. Each phone signs in anonymously (no email or
 // password; the session is remembered in this browser), reads the room with
@@ -13,9 +13,17 @@ export class SupabaseBackend implements SyncBackend {
   readonly label = "Supabase";
   private readonly client: SupabaseClient;
   private signingIn: Promise<void> | null = null;
+  /** Kept up to date so setAway can send without waiting (the page is being frozen). */
+  private token: string | null = null;
 
-  constructor(url: string, anonKey: string) {
+  constructor(
+    private readonly url: string,
+    private readonly anonKey: string,
+  ) {
     this.client = createClient(url, anonKey);
+    this.client.auth.onAuthStateChange((_event, session) => {
+      this.token = session?.access_token ?? null;
+    });
   }
 
   /** Signs in anonymously once per browser (the session persists). */
@@ -91,6 +99,34 @@ export class SupabaseBackend implements SyncBackend {
     await this.rpc("release_player", { p_room: roomId, p_player: playerId });
   }
 
+  async heartbeat(roomId: string): Promise<Presence> {
+    return (await this.rpc<Presence | null>("heartbeat", { p_room: roomId })) ?? {};
+  }
+
+  async transferHost(roomId: string, toUid: string) {
+    await this.rpc("transfer_host", { p_room: roomId, p_to: toUid });
+  }
+
+  async claimHost(roomId: string) {
+    await this.rpc("claim_host", { p_room: roomId });
+  }
+
+  async deleteRoom(roomId: string) {
+    await this.rpc("delete_room", { p_room: roomId });
+  }
+
+  setAway(roomId: string, away: boolean, at: number) {
+    if (!this.token) return;
+    // A plain fetch with keepalive, so the browser finishes sending it even
+    // if the page is frozen or closed straight after.
+    void fetch(`${this.url}/rest/v1/rpc/set_away`, {
+      method: "POST",
+      keepalive: true,
+      headers: { apikey: this.anonKey, Authorization: `Bearer ${this.token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_room: roomId, p_away: away, p_at: at }),
+    }).catch(() => {});
+  }
+
   subscribe(roomId: string, onChange: () => void, onStatus?: (live: boolean) => void) {
     let channel: RealtimeChannel | null = null;
     let closed = false;
@@ -118,6 +154,7 @@ export class SupabaseBackend implements SyncBackend {
 
 function toError(message: string): Error {
   if (message === "conflict") return new ConflictError();
+  if (/could not find the function|function .* does not exist/i.test(message)) return new Error(SERVER_OUTDATED);
   if (isUnreachable(message)) return new UnreachableError();
   if (message.startsWith("forbidden: ")) return new PermissionError(message.slice("forbidden: ".length));
   return new Error(message);
