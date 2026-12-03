@@ -9,6 +9,7 @@ import { HandView } from "../components/HandView";
 import { TableDiagram } from "../components/TableDiagram";
 import { AddPlayer } from "../components/AddPlayer";
 import { PlayerTag } from "../components/Avatar";
+import { standardBuyIn } from "../log";
 
 export function TableScreen({ game, state }: { game: Game; state: GameState }) {
   const hand = state.hand;
@@ -30,6 +31,7 @@ export function TableScreen({ game, state }: { game: Game; state: GameState }) {
         state={state}
         lastAction={lastAction}
         meId={game.room?.me?.playerId ?? null}
+        buyIn={standardBuyIn(game.events) ?? state.config.bigBlind * 100}
         onAdd={ended || !game.can.host ? undefined : openAdd}
       />
 

@@ -495,3 +495,17 @@ button.subtle-button { background: transparent; color: var(--muted); }
 .seat-tile .avatar { display: flex; margin: 0 auto 3px; }
 .look-link { display: inline-flex; align-items: center; gap: 6px; margin-right: 12px; }
 .with-avatar { display: flex; align-items: center; gap: 10px; }
+
+/* ── Chip stacks on the table ── */
+.tile-stack { display: flex; align-items: flex-end; justify-content: center; gap: 5px; }
+.chip-stack { position: relative; width: 16px; flex: none; transition: height 200ms ease; }
+.stack-chip {
+  position: absolute; left: 0; width: 16px; height: 6px; border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55), 0 1px 0 rgba(0, 0, 0, 0.35);
+  animation: chip-in 220ms ease-out both;
+}
+@keyframes chip-in { from { transform: translateY(-6px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .stack-chip { animation: none; }
+  .chip-stack { transition: none; }
+}

@@ -3,6 +3,7 @@ import { seatedPlayers } from "../../engine/seats";
 import { useAmounts } from "../ui";
 import { avatarOf } from "../../engine/avatar";
 import { AvatarIcon } from "./Avatar";
+import { ChipStack } from "./ChipStack";
 
 // An oval table with players placed clockwise in seat order. The layout stays
 // put during a hand (first seat at the bottom), so people find themselves in
@@ -57,12 +58,15 @@ export function TableDiagram({
   state,
   lastAction,
   meId = null,
+  buyIn,
   onAdd,
 }: {
   state: GameState;
   lastAction: LastAction | null;
   /** The player this phone plays as, if any (shared games). */
   meId?: PlayerId | null;
+  /** The usual buy-in, which the chip stacks are sized against. */
+  buyIn: number;
   /** Called with the player the newcomer sits after (null = empty table). */
   onAdd?: (afterId: PlayerId | null) => void;
 }) {
@@ -138,7 +142,10 @@ export function TableDiagram({
                 {p.name}
                 {button && <span className="dealer" title="Dealer button">D</span>}
               </div>
-              <div className="tile-stack">{fmt(p.stack)}</div>
+              <div className="tile-stack">
+                <ChipStack stack={p.stack} buyIn={buyIn} />
+                {fmt(p.stack)}
+              </div>
               {p.id === meId && <div className="tile-me">you</div>}
               {role && <div className="tile-role">{role}</div>}
               {hp?.allIn && <div className="tile-tag hot">all-in</div>}
