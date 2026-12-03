@@ -3,6 +3,7 @@ import type { GameState, Player } from "../../engine/types";
 import type { Game } from "../game";
 import { ConfirmButton, ErrorText, MoneyInput, useAmounts } from "../ui";
 import { standardBuyIn } from "../log";
+import { isBetweenHands } from "../../engine/hand";
 import { avatarOf } from "../../engine/avatar";
 import { AvatarIcon, AvatarPicker } from "./Avatar";
 
@@ -26,7 +27,7 @@ export function PlayersPanel({ game, state }: { game: Game; state: GameState }) 
         </div>
       )}
       <ul className="list">
-        {here.map((p) => (
+        {here.map((p, i) => (
           <li key={p.id}>
             <button
               type="button"
@@ -47,7 +48,9 @@ export function PlayersPanel({ game, state }: { game: Game; state: GameState }) 
                 {signed(p.stack - p.totalBuyIn)}
               </span>
             </button>
-            {open === p.id && game.can.host && <PlayerActions key={game.events.length} game={game} player={p} />}
+            {open === p.id && game.can.host && (
+              <PlayerActions key={game.events.length} game={game} player={p} prev={here[i - 1] ?? here[here.length - 1]!} next={here[i + 1] ?? here[0]!} canMove={here.length > 2 && isBetweenHands(state)} />
+            )}
           </li>
         ))}
       </ul>
@@ -72,7 +75,19 @@ export function PlayersPanel({ game, state }: { game: Game; state: GameState }) 
 
 const tone = (net: number) => (net > 0 ? "up" : net < 0 ? "down" : "muted");
 
-function PlayerActions({ game, player }: { game: Game; player: Player }) {
+function PlayerActions({
+  game,
+  player,
+  prev,
+  next,
+  canMove,
+}: {
+  game: Game;
+  player: Player;
+  prev: Player;
+  next: Player;
+  canMove: boolean;
+}) {
   const { fmt, parse, example } = useAmounts();
   const [amount, setAmount] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -113,6 +128,16 @@ function PlayerActions({ game, player }: { game: Game; player: Player }) {
           onConfirm={() => void game.dispatch({ type: "player_left", playerId: player.id }).then(setError)}
         />
       </div>
+      {canMove && (
+        <div className="row move-seat">
+          <button type="button" onClick={() => void game.dispatch({ type: "seats_swapped", a: player.id, b: prev.id }).then(setError)}>
+            ↑ Swap with {prev.name}
+          </button>
+          <button type="button" onClick={() => void game.dispatch({ type: "seats_swapped", a: player.id, b: next.id }).then(setError)}>
+            ↓ Swap with {next.name}
+          </button>
+        </div>
+      )}
       <ChangeLook game={game} player={player} onError={setError} />
       <p className="hint">Total bought in: {fmt(player.totalBuyIn)}</p>
       <ErrorText>{error}</ErrorText>

@@ -28,7 +28,8 @@ with `supabase/migrations/0002_hardening.sql`, then
 `supabase/migrations/0003_keepalive.sql`, then
 `supabase/migrations/0004_host_handover.sql`, then
 `supabase/migrations/0005_expiry_limits_away.sql`, then
-`supabase/migrations/0006_avatars.sql` (always in number order; when a new
+`supabase/migrations/0006_avatars.sql`, then
+`supabase/migrations/0007_seat_swaps.sql` (always in number order; when a new
 file appears later, run just that one, once).
 
 This creates the `rooms`, `room_members` and `events` tables, the functions

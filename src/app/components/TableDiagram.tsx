@@ -3,7 +3,7 @@ import { seatedPlayers } from "../../engine/seats";
 import { useAmounts } from "../ui";
 import { avatarOf } from "../../engine/avatar";
 import { AvatarIcon } from "./Avatar";
-import { ChipStack } from "./ChipStack";
+import { BetChips, ChipStack } from "./ChipStack";
 
 // An oval table with players placed clockwise in seat order. The layout stays
 // put during a hand (first seat at the bottom), so people find themselves in
@@ -156,7 +156,7 @@ export function TableDiagram({
             </div>
             {hp && hp.committedStreet > 0 && (
               <div className="bet-chip" style={{ left: `${betPos.left}%`, top: `${betPos.top}%` }}>
-                <span className="chip-icon" aria-hidden="true" />
+                <BetChips amount={hp.committedStreet} bigBlind={state.config.bigBlind} />
                 <span className="chip-amount">{fmt(hp.committedStreet)}</span>
               </div>
             )}

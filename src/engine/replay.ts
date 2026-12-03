@@ -59,6 +59,15 @@ export function applyEvent(state: GameState | null, event: GameEvent): GameState
       break;
     }
 
+    case "seats_swapped": {
+      const a = activePlayer(s, event.a);
+      const b = activePlayer(s, event.b);
+      if (a.id === b.id) throw new Error("Pick two different players to swap");
+      requireBetweenHands(s, "move seats");
+      [a.seat, b.seat] = [b.seat, a.seat];
+      break;
+    }
+
     case "rebuy": {
       const p = activePlayer(s, event.playerId);
       requireBetweenHands(s, "rebuy");

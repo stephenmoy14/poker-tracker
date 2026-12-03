@@ -95,3 +95,17 @@ describe("chip games", () => {
     ).toContain("money or chips");
   });
 });
+
+describe("seats_swapped", () => {
+  const four = () => [create(), join("a", 1), join("b", 2), join("c", 3)];
+  const swap = (a: string, b: string) => ev({ type: "seats_swapped", a, b });
+  it("swaps two players' seats between hands", () => {
+    const s = run([...four(), swap("a", "c")]);
+    expect([s.players.a!.seat, s.players.b!.seat, s.players.c!.seat]).toEqual([3, 2, 1]);
+  });
+  it("is refused during a hand, for one player or for someone who left", () => {
+    expect(rejection([...four(), start(3), swap("a", "b")])).toContain("during a hand");
+    expect(rejection([...four(), swap("a", "a")])).toContain("two different");
+    expect(rejection([...four(), ev({ type: "player_left", playerId: "b" }), swap("a", "b")])).toContain("left");
+  });
+});

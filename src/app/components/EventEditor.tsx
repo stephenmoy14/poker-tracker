@@ -34,6 +34,8 @@ export function rawLabel(e: GameEvent, names: Record<string, string>, style: Amo
       return `${e.name} joins in seat ${e.seat} with ${m(e.buyIn)}`;
     case "player_avatar":
       return `${n(e.playerId)} changes their look`;
+    case "seats_swapped":
+      return `${n(e.a)} and ${n(e.b)} swap seats`;
     case "rebuy":
       return `${n(e.playerId)} rebuys ${m(e.amount)}`;
     case "player_left":

@@ -39,6 +39,7 @@ export type GameEvent =
       avatar?: Avatar;      // missing = initials on a colour picked from the id
     })
   | (EventBase & { type: "player_avatar"; playerId: PlayerId; avatar: Avatar }) // any time; the player or the host
+  | (EventBase & { type: "seats_swapped"; a: PlayerId; b: PlayerId })      // between hands; host reorders the table
   | (EventBase & { type: "rebuy"; playerId: PlayerId; amount: Cents })   // between hands only
   | (EventBase & { type: "player_left"; playerId: PlayerId })            // between hands; stack is cashed out
   | (EventBase & { type: "player_sat_out"; playerId: PlayerId })         // between hands; keeps stack and seat

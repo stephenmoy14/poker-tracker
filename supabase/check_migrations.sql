@@ -8,4 +8,6 @@ select
   to_regproc('public.heartbeat') is not null                               as "0004_host_handover",
   to_regproc('public.set_away') is not null                                as "0005_expiry_limits_away",
   coalesce(position('player_avatar' in
-    pg_get_functiondef(to_regproc('public._check_event'))) > 0, false)     as "0006_avatars";
+    pg_get_functiondef(to_regproc('public._check_event'))) > 0, false)     as "0006_avatars",
+  coalesce(position('seats_swapped' in
+    pg_get_functiondef(to_regproc('public._check_event'))) > 0, false)     as "0007_seat_swaps";
