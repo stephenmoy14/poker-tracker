@@ -2,6 +2,7 @@ import type { GameEvent, GameState, HandState, PlayerId, ReplayError, Street } f
 import { formatAmount } from "./money";
 import { applyEvent } from "./replay";
 import { potLabel } from "./hand";
+import { DRAGON_BOARDS } from "./award";
 
 // Readable log lines, e.g. "Sam posts SB $0.10" or "Cam raises to $3.00".
 //
@@ -193,7 +194,11 @@ function handConsequences(before: GameState | null, after: GameState, event: Gam
   const newAwards = hand.awards.slice(prevHand?.awards.length ?? 0);
   newAwards.forEach((award, i) => {
     const kind = event.type === "pot_awarded" && i === 0 ? "event" : "auto";
-    lines.push({ kind, text: describeAward(award.potIndex, award.payouts, hand.pots.length, name, money) });
+    let text = describeAward(award.potIndex, award.payouts, hand.pots.length, name, money);
+    if (award.boards) {
+      text += ` · ${award.boards.map((b, j) => `${DRAGON_BOARDS[j]}: ${listNames(b.map(name))}`).join(" · ")}`;
+    }
+    lines.push({ kind, text });
   });
   return lines;
 }

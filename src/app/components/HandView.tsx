@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import type { GameState } from "../../engine/types";
 import { legalActions, nextPotIndex, potLabel } from "../../engine/hand";
+import { DRAGON_BOARDS } from "../../engine/award";
 import type { Game } from "../game";
 import { clampToUnit } from "../money";
 import { ErrorText, MoneyInput, nameOf, useAmounts } from "../ui";
@@ -194,6 +195,17 @@ function Awarding({ game, state }: { game: Game; state: GameState }) {
   const awarded = new Map(hand.awards.map((a) => [a.potIndex, a]));
   const toggle = (id: string) =>
     setWinners(winners.includes(id) ? winners.filter((w) => w !== id) : [...winners, id]);
+  const dragon = state.config.variant === "dragon";
+  const [boards, setBoards] = useState<string[][]>(() => DRAGON_BOARDS.map(() => []));
+  const toggleBoard = (b: number, id: string) =>
+    setBoards(boards.map((ids, j) => (j !== b ? ids : ids.includes(id) ? ids.filter((w) => w !== id) : [...ids, id])));
+  const awardDragon = (potIndex: number) =>
+    void game
+      .dispatch({ type: "pot_awarded", potIndex, winners: [...new Set(boards.flat())], boards })
+      .then((reason) => {
+        setError(reason);
+        if (!reason) setBoards(DRAGON_BOARDS.map(() => []));
+      });
 
   return (
     <section className="card action">
@@ -224,8 +236,42 @@ function Awarding({ game, state }: { game: Game; state: GameState }) {
                     .join(", ")}
                 </div>
               )}
+              {done?.boards && <div className="muted small-text">{boardSummary(state, done.boards)}</div>}
               {i === next && !game.can.host && <p className="hint">The host picks the winner.</p>}
-              {i === next && game.can.host && (
+              {i === next && game.can.host && dragon && (
+                <>
+                  <p className="hint">Who won each board? Pick more than one on a board for a tie.</p>
+                  {DRAGON_BOARDS.map((board, b) => (
+                    <div key={board} className="board-pick">
+                      <div className="board-label">
+                        {board} · {money(Math.floor(pot.amount / state.config.unit / 3) * state.config.unit)}
+                      </div>
+                      <div className="row wrap">
+                        {pot.eligible.map((id) => (
+                          <button
+                            key={id}
+                            type="button"
+                            className={`toggle ${boards[b]!.includes(id) ? "on" : ""}`}
+                            aria-pressed={boards[b]!.includes(id)}
+                            onClick={() => toggleBoard(b, id)}
+                          >
+                            <PlayerTag state={state} id={id} />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    className="primary"
+                    disabled={boards.some((ids) => ids.length === 0) || game.pending}
+                    onClick={() => awardDragon(i)}
+                  >
+                    Award {potLabel(i)}
+                  </button>
+                </>
+              )}
+              {i === next && game.can.host && !dragon && (
                 <>
                   <p className="hint">Who won? Pick more than one for a split.</p>
                   <div className="row wrap">
@@ -262,3 +308,8 @@ function Awarding({ game, state }: { game: Game; state: GameState }) {
 }
 
 const potTitle = (i: number) => (i === 0 ? "Main pot" : `Side pot ${i}`);
+
+/** "Board 1: Ann · Board 2: Ben · Blackjack: Ann, Cam" */
+export function boardSummary(state: GameState, boards: readonly (readonly string[])[]): string {
+  return boards.map((ids, j) => `${DRAGON_BOARDS[j]}: ${ids.map((id) => nameOf(state, id)).join(", ")}`).join(" · ");
+}

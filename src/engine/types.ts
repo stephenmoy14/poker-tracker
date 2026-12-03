@@ -15,6 +15,9 @@ export interface GameConfig {
   currency: string;  // "USD"
   format?: "money" | "chips"; // missing = money. Chips: amounts are chip counts, unit is usually 1
   maxSeats: number;  // e.g. 10
+  // missing = holdem. Dragon: 6 cards each, two poker boards and a blackjack
+  // hand; every pot is split in thirds, one per board (see award.ts).
+  variant?: "holdem" | "dragon";
 }
 
 // ───────────── Events: the only thing persisted ─────────────
@@ -43,7 +46,12 @@ export type GameEvent =
   | (EventBase & { type: "hand_started"; buttonSeat: number })           // blinds post automatically
   | (EventBase & { type: "action"; playerId: PlayerId; action: PlayerAction })
   | (EventBase & { type: "hand_fast_entry"; entries: FastEntry[] })      // ends betting for this hand
-  | (EventBase & { type: "pot_awarded"; potIndex: number; winners: PlayerId[] })
+  | (EventBase & {
+      type: "pot_awarded";
+      potIndex: number;
+      winners: PlayerId[];        // Dragon: everyone who won any board
+      boards?: PlayerId[][];      // Dragon only: winners of board 1, board 2, blackjack
+    })
   | (EventBase & { type: "game_ended" });
 
 // All-in is not a separate kind: it's a bet/raise/call that uses the whole
@@ -99,6 +107,7 @@ export interface Pot {
 export interface PotAward {
   potIndex: number;
   payouts: Record<PlayerId, Cents>; // includes odd-chip assignment
+  boards?: PlayerId[][];            // Dragon: who won each third
 }
 
 export interface HandState {

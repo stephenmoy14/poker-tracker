@@ -509,3 +509,7 @@ button.subtle-button { background: transparent; color: var(--muted); }
   .stack-chip { animation: none; }
   .chip-stack { transition: none; }
 }
+
+/* ── Dragon: one winner picker per board ── */
+.board-pick { margin-top: 10px; }
+.board-label { font-size: 0.8rem; font-weight: 700; color: var(--muted); margin-bottom: 4px; }

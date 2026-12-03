@@ -104,7 +104,7 @@ export function applyEvent(state: GameState | null, event: GameEvent): GameState
       break;
 
     case "pot_awarded":
-      awardNextPot(s, event.potIndex, event.winners);
+      awardNextPot(s, event.potIndex, event.winners, event.boards);
       break;
 
     case "game_ended":
@@ -143,6 +143,9 @@ export function replay(events: readonly GameEvent[]): ReplayResult {
 function validateConfig(c: GameConfig): void {
   if (c.format !== undefined && c.format !== "money" && c.format !== "chips") {
     throw new Error("Choose money or chips");
+  }
+  if (c.variant !== undefined && c.variant !== "holdem" && c.variant !== "dragon") {
+    throw new Error("Choose Hold'em or Dragon");
   }
   if (!Number.isInteger(c.unit) || c.unit <= 0) throw new Error("The smallest chip must be a positive whole number");
   assertPositive(c.smallBlind, c.unit, "Small blind", c);

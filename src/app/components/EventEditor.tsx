@@ -4,6 +4,7 @@ import { strip, type NewEvent } from "../log";
 import { amountToInput, parseAmount } from "../money";
 import { ErrorText, MoneyInput, useAmounts } from "../ui";
 import { formatAmount, type AmountStyle } from "../../engine/money";
+import { DRAGON_BOARDS } from "../../engine/award";
 
 // Editing past events. Only fields a host would plausibly mistype are
 // editable; anything else can be deleted and re-entered. Saving doesn't check
@@ -207,7 +208,35 @@ export function EventEditor({
           </div>
         ))}
 
-      {draft.type === "pot_awarded" && (
+      {draft.type === "pot_awarded" && draft.boards &&
+        DRAGON_BOARDS.map((board, b) => (
+          <div key={board} className="board-pick">
+            <div className="board-label">{board}</div>
+            <div className="row wrap">
+              {allPlayers.map(([id, name]) => {
+                const on = draft.boards![b]?.includes(id) ?? false;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    className={`toggle ${on ? "on" : ""}`}
+                    aria-pressed={on}
+                    onClick={() => {
+                      const boards = draft.boards!.map((ids, j) =>
+                        j !== b ? ids : on ? ids.filter((w) => w !== id) : [...ids, id],
+                      );
+                      setDraft({ ...draft, boards, winners: [...new Set(boards.flat())] });
+                    }}
+                  >
+                    {name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+
+      {draft.type === "pot_awarded" && !draft.boards && (
         <div className="row wrap">
           {allPlayers.map(([id, name]) => {
             const on = draft.winners.includes(id);
@@ -278,6 +307,7 @@ function build(draft: NewEvent, cents: (k: string) => number): NewEvent {
     case "hand_fast_entry":
       return { ...draft, entries: draft.entries.map((x, i) => ({ ...x, contributed: cents(`e${i}`) })) };
     case "pot_awarded":
+      if (draft.boards?.some((b) => b.length === 0)) throw new Error("Pick a winner for every board");
       if (draft.winners.length === 0) throw new Error("Pick at least one winner");
       return draft;
     default:

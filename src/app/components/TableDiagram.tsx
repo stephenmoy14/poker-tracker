@@ -90,7 +90,7 @@ export function TableDiagram({
           {hand ? (
             <>
               <div className="felt-street">
-                Hand #{hand.number} · {hand.phase === "awarding" ? "Showdown" : STREET[hand.street]}
+                {state.config.variant === "dragon" ? "Dragon · " : ""}Hand #{hand.number} · {hand.phase === "awarding" ? "Showdown" : STREET[hand.street]}
               </div>
               <div className="felt-pot">{fmt(pot)}</div>
             </>

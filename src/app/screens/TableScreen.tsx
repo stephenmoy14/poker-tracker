@@ -5,7 +5,7 @@ import type { Game } from "../game";
 import { ConfirmButton, ErrorText, nameOf, useAmounts } from "../ui";
 import { lastActionOf } from "../lastAction";
 import { PlayersPanel } from "../components/PlayersPanel";
-import { HandView } from "../components/HandView";
+import { HandView, boardSummary } from "../components/HandView";
 import { TableDiagram } from "../components/TableDiagram";
 import { AddPlayer } from "../components/AddPlayer";
 import { PlayerTag } from "../components/Avatar";
@@ -95,6 +95,14 @@ function LastHand({ state }: { state: GameState }) {
             ))}
           </li>
         ))}
+        {awards.some((a) => a.boards) && (
+          <li className="muted small-text">
+            {awards
+              .filter((a) => a.boards)
+              .map((a) => (hand.pots.length > 1 ? `${potTitle(a.potIndex)}: ` : "") + boardSummary(state, a.boards!))
+              .join(" | ")}
+          </li>
+        )}
         {hand.uncalledReturn && (
           <li className="muted">
             {fmt(hand.uncalledReturn.amount)} uncalled, returned to {nameOf(state, hand.uncalledReturn.playerId)}

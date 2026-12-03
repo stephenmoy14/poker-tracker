@@ -12,7 +12,7 @@ import type {
 } from "./types";
 import { assertValidAmount, formatAmount } from "./money";
 import { computePots } from "./pots";
-import { awardPot } from "./award";
+import { awardDragonPot, awardPot } from "./award";
 
 // Hand mechanics: blinds, button, turn order, legal actions, round completion,
 // street advancement, end of betting and pot awarding.
@@ -303,14 +303,25 @@ export function applyFastEntry(state: GameState, entries: readonly FastEntry[]):
 }
 
 /** The host picks winners for the next pot (last side pot first). */
-export function awardNextPot(state: GameState, potIndex: number, winners: readonly PlayerId[]): void {
+export function awardNextPot(
+  state: GameState,
+  potIndex: number,
+  winners: readonly PlayerId[],
+  boards?: readonly (readonly PlayerId[])[],
+): void {
   const hand = state.hand;
   if (!hand || hand.phase !== "awarding") throw new Error("There are no pots waiting to be awarded");
   const expected = nextPotIndex(hand)!;
   if (potIndex !== expected) {
     throw new Error(`Pots are awarded from the last side pot down; next is ${potLabel(expected)}`);
   }
-  pay(state, potIndex, winners);
+  if (state.config.variant === "dragon") {
+    if (!boards) throw new Error("Pick winners for each board");
+    pay(state, potIndex, winners, boards);
+  } else {
+    if (boards) throw new Error("Only Dragon games split pots by board");
+    pay(state, potIndex, winners);
+  }
   autoAward(state);
 }
 
@@ -428,11 +439,19 @@ function autoAward(state: GameState): void {
   state.handsPlayed += 1;
 }
 
-function pay(state: GameState, potIndex: number, winners: readonly PlayerId[]): void {
+/** Pays a pot. With `boards` (Dragon), splits it in thirds by board. */
+function pay(
+  state: GameState,
+  potIndex: number,
+  winners: readonly PlayerId[],
+  boards?: readonly (readonly PlayerId[])[],
+): void {
   const hand = state.hand!;
   const pot = hand.pots[potIndex]!;
   const seatOrder = hand.players.map((hp) => hp.playerId);
-  const payouts = awardPot(pot, winners, seatOrder, state.config.unit);
+  const payouts = boards
+    ? awardDragonPot(pot, boards, seatOrder, state.config.unit)
+    : awardPot(pot, winners, seatOrder, state.config.unit);
   for (const [id, amount] of Object.entries(payouts)) state.players[id]!.stack += amount;
-  hand.awards.push({ potIndex, payouts });
+  hand.awards.push(boards ? { potIndex, payouts, boards: boards.map((b) => [...b]) } : { potIndex, payouts });
 }

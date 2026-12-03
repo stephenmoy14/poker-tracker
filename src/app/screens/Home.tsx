@@ -7,6 +7,9 @@ import { getBackend, supabaseConfigured } from "../../sync";
 import { formatAmount } from "../../engine/money";
 import { AmountProvider, ConfirmButton, ErrorText, MoneyInput } from "../ui";
 
+/** 7 players × 6 cards + two 5-card boards = 52. */
+const DRAGON_MAX_SEATS = 7;
+
 export function Home({ onOpen, onOpenRoom }: { onOpen: (id: string) => void; onOpenRoom: (code: string) => void }) {
   const [games, setGames] = useState(listGames);
   const [rooms, setRooms] = useState(listRooms);
@@ -15,6 +18,7 @@ export function Home({ onOpen, onOpenRoom }: { onOpen: (id: string) => void; onO
   const [joinCode, setJoinCode] = useState("");
   const [name, setName] = useState("");
   const [format, setFormat] = useState<"money" | "chips">("money");
+  const [variant, setVariant] = useState<"holdem" | "dragon">("holdem");
   const [sb, setSb] = useState("0.10");
   const [bb, setBb] = useState("0.25");
   const style = { format, currency: "USD" };
@@ -42,7 +46,7 @@ export function Home({ onOpen, onOpenRoom }: { onOpen: (id: string) => void; onO
     }
     const event = stamp({
       type: "game_created",
-      config: { smallBlind, bigBlind, unit: format === "chips" ? 1 : 5, currency: "USD", maxSeats: 10, format },
+      config: { smallBlind, bigBlind, unit: format === "chips" ? 1 : 5, currency: "USD", maxSeats: variant === "dragon" ? DRAGON_MAX_SEATS : 10, format, variant },
     });
     const reason = rejectionReason(null, event);
     if (reason) {
@@ -91,6 +95,19 @@ export function Home({ onOpen, onOpenRoom }: { onOpen: (id: string) => void; onO
             Name
             <input value={name} placeholder="Friday game" onChange={(e) => setName(e.target.value)} />
           </label>
+          <label>
+            Game
+            <select value={variant} onChange={(e) => setVariant(e.target.value as "holdem" | "dragon")}>
+              <option value="holdem">Texas Hold'em</option>
+              <option value="dragon">Dragon (2 boards + blackjack)</option>
+            </select>
+          </label>
+          {variant === "dragon" && (
+            <p className="hint">
+              6 cards each, split into a hand for each poker board and a blackjack hand before the last bet. Every pot
+              is split in thirds, one per board. Up to {DRAGON_MAX_SEATS} players (6 cards each fits one deck).
+            </p>
+          )}
           <label>
             Playing for
             <select value={format} onChange={(e) => changeFormat(e.target.value as "money" | "chips")}>
