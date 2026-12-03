@@ -1,6 +1,6 @@
 import type { GameEvent, PlayerId } from "../engine/types";
 import { RoomServer, type ServerData } from "./roomServer";
-import type { SyncBackend } from "./types";
+import type { Emote, SyncBackend } from "./types";
 
 /**
  * In-memory server shared by several "phones" in one process (tests).
@@ -13,6 +13,7 @@ export class MemoryHub {
   now = 1_000_000;
   private readonly server = new RoomServer(this.data, () => `room${++this.ids}`, undefined, () => this.now);
   private readonly listeners = new Map<string, Set<() => void>>();
+  private readonly emoteListeners = new Map<string, Set<(e: Emote) => void>>();
 
   client(uid: string): SyncBackend {
     const s = this.server;
@@ -43,6 +44,13 @@ export class MemoryHub {
         this.listeners.set(roomId, set);
         onStatus?.(true);
         return () => set.delete(onChange);
+      },
+      sendEmote: (roomId: string, emote: Emote) => this.emoteListeners.get(roomId)?.forEach((f) => f(emote)),
+      onEmote: (roomId: string, onEmote: (e: Emote) => void) => {
+        const set = this.emoteListeners.get(roomId) ?? new Set();
+        set.add(onEmote);
+        this.emoteListeners.set(roomId, set);
+        return () => set.delete(onEmote);
       },
     };
   }

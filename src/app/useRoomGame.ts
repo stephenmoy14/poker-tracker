@@ -6,6 +6,7 @@ import { SERVER_OUTDATED } from "../sync/errors";
 import { forgetRoom } from "./storage";
 import type { Game } from "./game";
 import type { NewEvent } from "./log";
+import { EMOTE_COOLDOWN_MS, EMOTE_MS, isEmote, type ShownEmotes } from "./emotes";
 
 const OFFLINE = "Reconnecting… your entry wasn't sent. Try again in a moment.";
 
@@ -21,6 +22,34 @@ export function useRoomGame(roomId: string, backend: SyncBackend): Game & { load
   const [pending, setPending] = useState(0);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [serverProblem, setServerProblem] = useState<string | null>(null);
+  const [emotes, setEmotes] = useState<ShownEmotes>({});
+  const [lastEmoteAt, setLastEmoteAt] = useState(0);
+  const [, tick] = useReducer((n: number) => n + 1, 0);
+
+  // Emotes from every phone (this one included): show each over its seat for
+  // a few seconds. Unknown emoji and unknown players are ignored.
+  useEffect(() => {
+    let next = 1;
+    const timers = new Set<ReturnType<typeof setTimeout>>();
+    const off = backend.onEmote(roomId, (e) => {
+      if (!e || typeof e.playerId !== "string" || !isEmote(e.emoji)) return;
+      const id = next++;
+      setEmotes((all) => ({ ...all, [e.playerId]: { id, emoji: e.emoji } }));
+      const t = setTimeout(() => {
+        timers.delete(t);
+        setEmotes((all) => {
+          if (all[e.playerId]?.id !== id) return all;
+          const { [e.playerId]: _gone, ...rest } = all;
+          return rest;
+        });
+      }, EMOTE_MS);
+      timers.add(t);
+    });
+    return () => {
+      off();
+      timers.forEach(clearTimeout);
+    };
+  }, [backend, roomId]);
 
   useEffect(() => {
     const off = client.onChange(rerender);
@@ -157,6 +186,15 @@ export function useRoomGame(roomId: string, backend: SyncBackend): Game & { load
             }),
           transferHost: (uid) => send(() => client.transferHost(uid)),
           claimHost: () => send(() => client.claimHost()),
+          emotes,
+          emoteCoolingDown: Date.now() - lastEmoteAt < EMOTE_COOLDOWN_MS,
+          sendEmote: (emoji) => {
+            const playerId = client.me?.playerId;
+            if (!playerId || !live || !isEmote(emoji) || Date.now() - lastEmoteAt < EMOTE_COOLDOWN_MS) return;
+            setLastEmoteAt(Date.now());
+            setTimeout(tick, EMOTE_COOLDOWN_MS);
+            backend.sendEmote(roomId, { playerId, emoji });
+          },
         }
       : null,
     loading: !snap && !loadError,

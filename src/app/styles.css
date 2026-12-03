@@ -514,3 +514,25 @@ button.subtle-button { background: transparent; color: var(--muted); }
 .board-pick { margin-top: 10px; }
 .board-label { font-size: 0.8rem; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
 .move-seat button { flex: 1; }
+
+/* ── Emotes ── */
+.emote {
+  position: absolute; left: 50%; bottom: 100%; transform: translate(-50%, -4px);
+  font-size: 1.9rem; line-height: 1; pointer-events: none; z-index: 3;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
+  animation: emote-pop 3s ease-out both;
+}
+@keyframes emote-pop {
+  0% { opacity: 0; transform: translate(-50%, 8px) scale(0.4); }
+  12% { opacity: 1; transform: translate(-50%, -6px) scale(1.15); }
+  20% { transform: translate(-50%, -4px) scale(1); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -14px) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) { .emote { animation: none; } }
+.emote-bar { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+.emote-button {
+  min-height: 0; height: 40px; width: 40px; padding: 0; font-size: 1.35rem; line-height: 1;
+  border-radius: 50%; background: var(--card);
+}
+.emote-button:disabled { opacity: 0.4; }

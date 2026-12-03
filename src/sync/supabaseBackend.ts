@@ -1,6 +1,6 @@
 import { createClient, type RealtimeChannel, type SupabaseClient } from "@supabase/supabase-js";
 import type { GameEvent, PlayerId } from "../engine/types";
-import { ConflictError, PermissionError, type Presence, type RoomSnapshot, type SyncBackend } from "./types";
+import { ConflictError, PermissionError, type Emote, type Presence, type RoomSnapshot, type SyncBackend } from "./types";
 import { isUnreachable, SERVER_OUTDATED, UnreachableError } from "./errors";
 
 // Shared games on Supabase. Each phone signs in anonymously (no email or
@@ -148,6 +148,34 @@ export class SupabaseBackend implements SyncBackend {
     return () => {
       closed = true;
       if (channel) void this.client.removeChannel(channel);
+    };
+  }
+
+  // Emotes go over a Realtime broadcast channel: phone to phone, nothing
+  // written to the database.
+  private readonly emoteChannels = new Map<string, RealtimeChannel>();
+
+  sendEmote(roomId: string, emote: Emote) {
+    void this.emoteChannels.get(roomId)?.send({ type: "broadcast", event: "emote", payload: emote });
+  }
+
+  onEmote(roomId: string, onEmote: (emote: Emote) => void) {
+    let channel: RealtimeChannel | null = null;
+    let closed = false;
+    void this.session().then(() => {
+      if (closed) return;
+      channel = this.client
+        .channel(`emotes:${roomId}`, { config: { broadcast: { self: true } } })
+        .on("broadcast", { event: "emote" }, ({ payload }) => onEmote(payload as Emote))
+        .subscribe();
+      this.emoteChannels.set(roomId, channel);
+    });
+    return () => {
+      closed = true;
+      if (channel) {
+        if (this.emoteChannels.get(roomId) === channel) this.emoteChannels.delete(roomId);
+        void this.client.removeChannel(channel);
+      }
     };
   }
 }

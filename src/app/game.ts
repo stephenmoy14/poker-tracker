@@ -1,6 +1,7 @@
 import type { GameEvent, GameState, PlayerId, ReplayError } from "../engine/types";
 import type { NewEvent } from "./log";
 import type { Member } from "../sync/types";
+import type { ShownEmotes } from "./emotes";
 
 /**
  * What every screen works with, whether the game lives on this phone only
@@ -62,6 +63,12 @@ export interface RoomInfo {
   transferHost(uid: string): Promise<string | null>;
   /** Take over as host after the host's phone has been gone a while. */
   claimHost(): Promise<string | null>;
+  /** Emotes currently showing over seats. */
+  emotes: ShownEmotes;
+  /** Send a quick reaction as this phone's player (no-op if watching or too soon). */
+  sendEmote(emoji: string): void;
+  /** Sent one too recently to send another. */
+  emoteCoolingDown: boolean;
 }
 
 export const EVERYTHING: Capabilities = { host: true, actFor: () => true, undo: true };

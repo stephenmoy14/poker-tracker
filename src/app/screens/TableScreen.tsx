@@ -10,6 +10,7 @@ import { TableDiagram } from "../components/TableDiagram";
 import { AddPlayer } from "../components/AddPlayer";
 import { PlayerTag } from "../components/Avatar";
 import { standardBuyIn } from "../log";
+import { EMOTES } from "../emotes";
 
 export function TableScreen({ game, state }: { game: Game; state: GameState }) {
   const hand = state.hand;
@@ -32,8 +33,24 @@ export function TableScreen({ game, state }: { game: Game; state: GameState }) {
         lastAction={lastAction}
         meId={game.room?.me?.playerId ?? null}
         buyIn={standardBuyIn(game.events) ?? state.config.bigBlind * 100}
+        emotes={game.room?.emotes}
         onAdd={ended || !game.can.host ? undefined : openAdd}
       />
+      {game.room?.me?.playerId && state.players[game.room.me.playerId] && game.room.live && !ended && (
+        <div className="emote-bar" role="group" aria-label="Quick reactions">
+          {EMOTES.map((emoji) => (
+            <button
+              key={emoji}
+              type="button"
+              className="emote-button"
+              disabled={game.room!.emoteCoolingDown}
+              onClick={() => game.room!.sendEmote(emoji)}
+            >
+              {emoji}
+            </button>
+          ))}
+        </div>
+      )}
 
       {addAfter !== undefined && (
         <section className="card" ref={addRef}>

@@ -4,6 +4,7 @@ import { useAmounts } from "../ui";
 import { avatarOf } from "../../engine/avatar";
 import { AvatarIcon } from "./Avatar";
 import { BetChips, ChipStack } from "./ChipStack";
+import type { ShownEmotes } from "../emotes";
 
 // An oval table with players placed clockwise in seat order. The layout stays
 // put during a hand (first seat at the bottom), so people find themselves in
@@ -59,6 +60,7 @@ export function TableDiagram({
   lastAction,
   meId = null,
   buyIn,
+  emotes = {},
   onAdd,
 }: {
   state: GameState;
@@ -67,6 +69,8 @@ export function TableDiagram({
   meId?: PlayerId | null;
   /** The usual buy-in, which the chip stacks are sized against. */
   buyIn: number;
+  /** Emotes showing over seats right now (shared games). */
+  emotes?: ShownEmotes;
   /** Called with the player the newcomer sits after (null = empty table). */
   onAdd?: (afterId: PlayerId | null) => void;
 }) {
@@ -152,7 +156,12 @@ export function TableDiagram({
               {hp?.folded && <div className="tile-tag">folded</div>}
               {hand && !hp && <div className="tile-tag">next hand</div>}
               {!hand && p.status === "sitting_out" && <div className="tile-tag">sitting out</div>}
-              {last && lastAction && <div className="bubble">{lastAction.text}</div>}
+              {last && lastAction && !emotes[p.id] && <div className="bubble">{lastAction.text}</div>}
+              {emotes[p.id] && (
+                <div key={emotes[p.id]!.id} className="emote" role="img" aria-label={`${p.name}: ${emotes[p.id]!.emoji}`}>
+                  {emotes[p.id]!.emoji}
+                </div>
+              )}
             </div>
             {hp && hp.committedStreet > 0 && (
               <div className="bet-chip" style={{ left: `${betPos.left}%`, top: `${betPos.top}%` }}>

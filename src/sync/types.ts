@@ -61,6 +61,18 @@ export interface SyncBackend {
   deleteRoom(roomId: string): Promise<void>;
   /** Calls back on any change to the room; `onStatus` reports whether the live connection is up. */
   subscribe(roomId: string, onChange: () => void, onStatus?: (live: boolean) => void): () => void;
+  /**
+   * Quick reactions: broadcast to every phone in the room (this one too) and
+   * never stored. Fire-and-forget; a lost emote doesn't matter.
+   */
+  sendEmote(roomId: string, emote: Emote): void;
+  onEmote(roomId: string, onEmote: (emote: Emote) => void): () => void;
+}
+
+/** A quick reaction shown over a player's seat for a few seconds. */
+export interface Emote {
+  playerId: PlayerId;
+  emoji: string;
 }
 
 /** uid -> how long since that phone was last heard from, and whether it said it was going to sleep. */

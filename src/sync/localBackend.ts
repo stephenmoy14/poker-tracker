@@ -1,7 +1,7 @@
 import type { GameEvent, PlayerId } from "../engine/types";
 import { newId } from "../app/log";
 import { RoomServer, type ServerData } from "./roomServer";
-import type { SyncBackend } from "./types";
+import type { Emote, SyncBackend } from "./types";
 
 // "Share between tabs" mode, used until Supabase is configured. Rooms live in
 // this browser's localStorage; each tab acts as a separate phone (its own id
@@ -31,6 +31,7 @@ export class LocalBackend implements SyncBackend {
   private readonly channel: BroadcastChannel | null =
     typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("poker-tracker-sync") : null;
   private readonly sameTab = new Map<string, Set<() => void>>();
+  private readonly emoteListeners = new Map<string, Set<(e: Emote) => void>>();
 
   private run<T>(roomId: string | null, f: (server: RoomServer) => T): Promise<T> {
     try {
@@ -99,6 +100,26 @@ export class LocalBackend implements SyncBackend {
     return () => {
       this.channel?.removeEventListener("message", onMessage);
       set.delete(onChange);
+    };
+  }
+
+  sendEmote(roomId: string, emote: Emote) {
+    this.channel?.postMessage({ kind: "emote", roomId, emote });
+    this.emoteListeners.get(roomId)?.forEach((cb) => cb(emote));
+  }
+
+  onEmote(roomId: string, onEmote: (emote: Emote) => void) {
+    const onMessage = (e: MessageEvent) => {
+      const m = e.data as { kind?: string; roomId?: string; emote?: Emote } | null;
+      if (m && typeof m === "object" && m.kind === "emote" && m.roomId === roomId && m.emote) onEmote(m.emote);
+    };
+    this.channel?.addEventListener("message", onMessage);
+    const set = this.emoteListeners.get(roomId) ?? new Set();
+    set.add(onEmote);
+    this.emoteListeners.set(roomId, set);
+    return () => {
+      this.channel?.removeEventListener("message", onMessage);
+      set.delete(onEmote);
     };
   }
 }
