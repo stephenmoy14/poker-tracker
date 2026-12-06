@@ -40,6 +40,10 @@
 
 * { box-sizing: border-box; }
 
+/* No rubber-band bounce past the top or bottom: on iOS it pulls the page
+   away from the header and shows a strip of background above it. */
+html, body { overscroll-behavior-y: none; }
+
 body {
   margin: 0;
   background: var(--bg);
