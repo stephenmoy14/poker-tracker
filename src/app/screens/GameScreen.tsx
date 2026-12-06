@@ -8,6 +8,7 @@ import { SettleScreen } from "./SettleScreen";
 import { AmountProvider, ErrorText } from "../ui";
 import { RoomBar } from "../components/RoomBar";
 import { WhoAreYou } from "../components/WhoAreYou";
+import { useWakeLock } from "../useWakeLock";
 
 type Tab = "table" | "log" | "settle";
 
@@ -24,6 +25,8 @@ export function GameView({ game, title, onExit }: { game: Game; title: string; o
   const [notice, setNotice] = useState<string | null>(null);
   const style = game.state?.config ?? { format: "money" as const, currency: "USD" };
   const chips = style.format === "chips";
+  // Screen stays on while the game is going; it can sleep once it's over.
+  useWakeLock(game.state?.status !== "ended");
 
   return (
     <AmountProvider value={style}>
